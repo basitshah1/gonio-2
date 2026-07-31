@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gonio — Motion Assessment Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#0D1418; --panel:#16212A; --panel-raised:#1C2830; --line:#233038;
+    --cyan:#5FB8B0; --cyan-dim:#3C7A75; --amber:#E4A33B; --coral:#D4634F; --coral-dim:#7A3D34;
+    --bone:#E8E4D9; --bone-dim:#8B9299; --good:#6FA87A; --good-dim:#2E4A34;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--void);color:var(--bone);font-family:'IBM Plex Sans',sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:900px;margin:0 auto;padding:20px 16px 60px;}
+
+  header{display:flex;align-items:flex-end;justify-content:space-between;padding:8px 4px 18px;border-bottom:1px solid var(--line);margin-bottom:20px;flex-wrap:wrap;gap:10px;}
+  .brand h1{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:26px;letter-spacing:0.5px;margin:0;}
+  .brand h1 span{color:var(--cyan);}
+  .brand .tag{font-size:12px;color:var(--bone-dim);display:block;margin-top:2px;}
+  .count-pill{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--bone-dim);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:6px 14px;white-space:nowrap;}
+  .count-pill b{color:var(--amber);}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px;}
+  .panel h2{font-family:'Space Grotesk',sans-serif;font-size:12.5px;text-transform:uppercase;letter-spacing:1.2px;color:var(--bone-dim);margin:0 0 14px;font-weight:600;}
+
+  label{display:block;font-size:12px;color:var(--bone-dim);margin-bottom:5px;}
+  select,input[type=number],textarea{
+    width:100%;background:var(--panel-raised);color:var(--bone);border:1px solid var(--line);
+    border-radius:7px;padding:10px 11px;font-family:'IBM Plex Sans',sans-serif;font-size:14px;
+  }
+  select:focus,input:focus,textarea:focus{outline:none;border-color:var(--cyan-dim);}
+  .field{margin-bottom:12px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+  @media(max-width:520px){.row3{grid-template-columns:1fr 1fr;}}
+
+  .ref-hint{
+    font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--cyan);
+    background:rgba(95,184,176,0.08);border:1px solid var(--cyan-dim);border-radius:6px;
+    padding:8px 10px;margin-bottom:12px;line-height:1.5;
+  }
+
+  button{font-family:'IBM Plex Sans',sans-serif;font-weight:600;font-size:13.5px;border:none;border-radius:7px;padding:11px 20px;cursor:pointer;background:var(--cyan);color:#08211E;transition:transform .15s, background .15s;}
+  button:hover{background:#77c9c1;}
+  button:active{transform:scale(0.97);}
+  button.ghost{background:transparent;border:1px solid var(--cyan-dim);color:var(--cyan);}
+  button.ghost:hover{background:rgba(95,184,176,0.1);}
+  button.danger-ghost{background:transparent;border:1px solid var(--coral-dim);color:var(--coral);}
+  button.danger-ghost:hover{background:rgba(212,99,79,0.1);}
+  button:disabled{opacity:0.45;cursor:not-allowed;}
+  button.block{width:100%;}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;}
+
+  /* readings list */
+  .reading-row{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:10px 12px;background:var(--panel-raised);border:1px solid var(--line);
+    border-radius:7px;margin-bottom:8px;
+  }
+  .reading-row .info{font-size:13px;}
+  .reading-row .info b{color:var(--bone);}
+  .reading-row .info .sub{color:var(--bone-dim);font-size:11.5px;display:block;margin-top:2px;}
+  .reading-row .val{font-family:'IBM Plex Mono',monospace;color:var(--amber);font-size:15px;margin-right:6px;}
+  .reading-row .rm{background:none;border:none;color:var(--bone-dim);font-size:16px;cursor:pointer;padding:2px 6px;}
+  .reading-row .rm:hover{color:var(--coral);}
+  .empty-state{color:var(--bone-dim);font-size:13px;text-align:center;padding:24px 10px;}
+
+  /* findings */
+  .finding-card{background:var(--panel-raised);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:12px;border-left:3px solid var(--coral);}
+  .finding-card.mild{border-left-color:var(--amber);}
+  .finding-card.ok{border-left-color:var(--good);}
+  .finding-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;}
+  .finding-head h3{font-family:'Space Grotesk',sans-serif;font-size:15px;margin:0;color:var(--bone);font-weight:600;}
+  .finding-tag{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:0.5px;color:var(--coral);border:1px solid var(--coral-dim);border-radius:12px;padding:2px 9px;text-transform:uppercase;white-space:nowrap;}
+  .finding-card.mild .finding-tag{color:var(--amber);border-color:#7A5E2A;}
+  .finding-card.ok .finding-tag{color:var(--good);border-color:var(--good-dim);}
+  .finding-card p{font-size:13px;color:var(--bone-dim);line-height:1.55;margin:8px 0 0;}
+  .finding-meta{display:flex;gap:18px;margin-top:12px;flex-wrap:wrap;}
+  .finding-meta div{font-size:11.5px;color:var(--bone-dim);}
+  .finding-meta b{color:var(--cyan);font-family:'IBM Plex Mono',monospace;display:block;font-size:13px;margin-top:2px;}
+
+  /* history */
+  .session-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;background:var(--panel-raised);border:1px solid var(--line);border-radius:7px;margin-bottom:8px;cursor:pointer;}
+  .session-row:hover{border-color:var(--cyan-dim);}
+  .session-row .meta{font-size:12.5px;color:var(--bone-dim);}
+  .session-row .meta b{color:var(--bone);display:block;font-size:13.5px;margin-bottom:2px;}
+  .session-row .flags{font-family:'IBM Plex Mono',monospace;font-size:12px;}
+  .session-row .flags.has{color:var(--coral);}
+  .session-row .flags.none{color:var(--good);}
+  .session-row .del{background:none;border:none;color:var(--bone-dim);font-size:15px;cursor:pointer;}
+  .session-row .del:hover{color:var(--coral);}
+
+  /* media measurement */
+  .media-dropzone{
+    border:1.5px dashed var(--line);border-radius:8px;padding:22px 14px;text-align:center;
+    color:var(--bone-dim);font-size:12.5px;cursor:pointer;transition:border-color .15s;
+  }
+  .media-dropzone:hover{border-color:var(--cyan-dim);}
+  .media-dropzone b{color:var(--cyan);display:block;font-size:13.5px;margin-bottom:4px;}
+  .media-stage{position:relative;width:100%;background:#000;border-radius:8px;overflow:hidden;border:1px solid var(--line);margin-bottom:10px;}
+  .media-stage video, .media-stage canvas.frame{display:block;width:100%;height:auto;}
+  .media-stage canvas.points{position:absolute;top:0;left:0;width:100%;height:100%;cursor:crosshair;}
+  .media-instructions{font-size:12px;color:var(--bone-dim);margin-bottom:10px;line-height:1.5;}
+  .media-instructions b{color:var(--cyan);}
+  .measured-readout{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    background:var(--panel-raised);border:1px solid var(--line);border-radius:7px;
+    padding:12px 14px;margin-bottom:10px;
+  }
+  .measured-readout .num{font-family:'IBM Plex Mono',monospace;font-size:22px;color:var(--amber);}
+  .measured-readout .lbl{font-size:11.5px;color:var(--bone-dim);}
+
+  details.live-toggle{margin-top:4px;}
+  details.live-toggle summary{cursor:pointer;font-size:12px;color:var(--bone-dim);}
+  details.live-toggle .inner{margin-top:10px;font-size:12.5px;color:var(--bone-dim);line-height:1.6;}
+
+  .disclaimer{padding:14px 16px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:12px;color:var(--bone-dim);line-height:1.6;}
+  .disclaimer b{color:var(--amber);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <h1>GON<span>I</span>O</h1>
+      <span class="tag">manual goniometric assessment</span>
+    </div>
+    <div class="count-pill"><b id="readingCount">0</b> readings in session</div>
+  </header>
+
+  <!-- ENTRY FORM -->
+  <div class="panel">
+    <h2>Add a Reading</h2>
+    <div class="row2">
+      <div class="field">
+        <label>Joint / region</label>
+        <select id="jointSelect"></select>
+      </div>
+      <div class="field">
+        <label>Movement</label>
+        <select id="moveSelect"></select>
+      </div>
+    </div>
+    <div id="refHint" class="ref-hint"></div>
+    <div class="row3">
+      <div class="field">
+        <label>Side</label>
+        <select id="sideSelect">
+          <option value="R">Right</option>
+          <option value="L">Left</option>
+          <option value="Bilateral">Bilateral</option>
+        </select>
+      </div>
+      <div class="field">
+        <label id="valueLabel">Measured value (°)</label>
+        <input type="number" id="valueInput" placeholder="e.g. 95" step="0.5">
+      </div>
+      <div class="field">
+        <label>Pain (0–10, optional)</label>
+        <input type="number" id="painInput" min="0" max="10" placeholder="0">
+      </div>
+    </div>
+    <div class="field">
+      <label>Note (optional)</label>
+      <textarea id="noteInput" rows="2" placeholder="e.g. end-feel, compensation observed, activity context…"></textarea>
+    </div>
+    <button class="block" id="addBtn">Add reading</button>
+  </div>
+
+  <!-- MEASURE FROM PHOTO/VIDEO -->
+  <div class="panel">
+    <h2>Measure from Photo or Video</h2>
+    <div id="mediaDropzone" class="media-dropzone">
+      <b>Upload a photo or video</b>
+      Click 3 points on the image to measure a joint angle — the analysis stays on this device, nothing is uploaded anywhere.
+      <input type="file" id="mediaFile" accept="image/*,video/*" style="display:none;">
+    </div>
+
+    <div id="mediaWorkspace" style="display:none;">
+      <div class="media-instructions" id="mediaInstructions">
+        Click <b>3 points</b> in order: the far end of the upper segment → the joint centre → the far end of the lower segment (e.g. hip → knee → ankle for a knee angle).
+      </div>
+      <div class="media-stage" id="mediaStage">
+        <video id="mediaVideo" playsinline controls style="display:none;"></video>
+        <canvas class="frame" id="frameCanvas" style="display:none;"></canvas>
+        <canvas class="points" id="pointsCanvas"></canvas>
+      </div>
+      <div class="btn-row" id="videoControls" style="display:none;">
+        <button class="ghost" id="captureFrameBtn">Capture this frame</button>
+      </div>
+      <div class="measured-readout" id="measuredReadout" style="display:none;">
+        <span class="lbl">Measured angle</span>
+        <span class="num" id="measuredVal">—°</span>
+      </div>
+      <div class="btn-row">
+        <button id="useAngleBtn" disabled>Use this angle</button>
+        <button class="ghost" id="undoPointBtn" disabled>Undo point</button>
+        <button class="ghost" id="resetPointsBtn">Reset points</button>
+        <button class="danger-ghost" id="newMediaBtn">Choose different file</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CURRENT SESSION READINGS -->
+  <div class="panel">
+    <h2>Current Session</h2>
+    <div id="readingsList"><div class="empty-state">No readings added yet.</div></div>
+    <div class="btn-row">
+      <button id="analyzeBtn" class="block" disabled>Analyze session</button>
+    </div>
+  </div>
+
+  <!-- FINDINGS -->
+  <div class="panel" id="findingsPanel" style="display:none;">
+    <h2>Findings &amp; Rehab Reference</h2>
+    <div id="findingsBody"></div>
+    <div class="btn-row">
+      <button class="ghost" id="saveBtn">Save session to history</button>
+      <button class="danger-ghost" id="clearBtn">Clear session</button>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="panel">
+    <h2>Session History</h2>
+    <div id="historyList"><div class="empty-state">Saved sessions will appear here.</div></div>
+  </div>
+
+  <details class="live-toggle">
+    <summary>About live camera tracking</summary>
+    <div class="inner">
+      A webcam auto-tracking mode was tried first, but the pose-detection model is hosted externally and the in-app artifact sandbox blocks that fetch — so it fails with "failed to fetch" here. It would work if this file is hosted on a real HTTPS URL (e.g. GitHub Pages) and opened outside the Claude app. Manual entry above works fully in the meantime and is what most BPT ROM documentation looks like anyway (goniometer + chart).
+    </div>
+  </details>
+
+  <div class="disclaimer">
+    <b>Educational prototype, not a diagnostic device.</b> Reference ranges and rehab timelines are generalised teaching values for a BPT-level student tool, not individualised clinical assessments. Always cross-check against a licensed physiotherapist's in-person exam before applying to a real patient.
+  </div>
+
+</div>
+
+<script>
+/* ---------------- Reference data ---------------- */
+const JOINTS = {
+  knee: { label:'Knee', movements:{
+    flexion:{ label:'Flexion', normMax:135, unit:'°', mode:'rom' },
+    extension:{ label:'Hyperextension (recurvatum check)', normMax:10, unit:'°', mode:'excess', hint:'Enter degrees past neutral (0°). Values under ~10° are typically normal variation.' }
+  }},
+  hip: { label:'Hip', movements:{
+    flexion:{ label:'Flexion', normMax:120, unit:'°', mode:'rom' },
+    extension:{ label:'Extension', normMax:20, unit:'°', mode:'rom' },
+    abduction:{ label:'Abduction', normMax:45, unit:'°', mode:'rom' }
+  }},
+  ankle: { label:'Ankle', movements:{
+    dorsiflexion:{ label:'Dorsiflexion', normMax:20, unit:'°', mode:'rom' },
+    plantarflexion:{ label:'Plantarflexion', normMax:50, unit:'°', mode:'rom' }
+  }},
+  shoulder: { label:'Shoulder', movements:{
+    flexion:{ label:'Flexion', normMax:180, unit:'°', mode:'rom' },
+    abduction:{ label:'Abduction', normMax:180, unit:'°', mode:'rom' }
+  }},
+  elbow: { label:'Elbow', movements:{
+    flexion:{ label:'Flexion', normMax:150, unit:'°', mode:'rom' }
+  }},
+  trunkgait: { label:'Trunk / Gait', movements:{
+    lean:{ label:'Lateral trunk lean (stance phase)', normMax:8, unit:'°', mode:'excess', hint:'Estimated lean of trunk over stance limb, in degrees from vertical.' },
+    gaitAsym:{ label:'Step-time asymmetry between limbs', normMax:12, unit:'%', mode:'excess', hint:'% difference in stance/step time between left and right.' }
+  }}
+};
+
+const TIPS = {
+  'knee.flexion': ["Gentle passive/active-assisted knee flexion in prone or sitting", "Heel slides and stationary cycling within pain-free range", "Screen for effusion or guarding before loading further"],
+  'knee.extension': ["Strengthen quadriceps through controlled-range knee extension", "Address calf tightness (gastrocnemius/soleus stretching)", "Gait re-education cueing slight knee bend at stance"],
+  'hip.flexion': ["Hip flexor strengthening within available range", "Screen for anterior hip impingement if painful at end-range", "Progress from supine to functional (step, stair) positions"],
+  'hip.extension': ["Thomas test to confirm hip flexor tightness", "Kneeling lunge stretch for iliopsoas/rectus femoris", "Prone hip extension and glute bridges for extensor strength"],
+  'hip.abduction': ["Side-lying hip abduction strengthening", "Assess for gluteus medius weakness (Trendelenburg test)", "IT band and adductor flexibility work"],
+  'ankle.dorsiflexion': ["Weight-bearing lunge-stretch for gastrocnemius/soleus", "Joint mobilisation (talocrural glide) if capsular restriction suspected", "Screen for foot slap / steppage gait pattern"],
+  'ankle.plantarflexion': ["Calf raises through available range", "Screen for weakness vs. tightness driving the restriction", "Towel-stretch for anterior ankle structures if needed"],
+  'shoulder.flexion': ["Pendulum and wall-slide exercises for early ROM", "Screen for rotator cuff involvement if painful arc present", "Progress to resisted flexion once ROM improves"],
+  'shoulder.abduction': ["Assess scapulohumeral rhythm for compensation", "Rotator cuff and deltoid strengthening in pain-free range", "Screen for impingement if painful between 60-120°"],
+  'elbow.flexion': ["Active-assisted flexion, gentle overpressure if end-feel allows", "Biceps strengthening once ROM is adequate", "Screen for capsular vs. bony end-feel"],
+  'trunkgait.lean': ["Manual muscle test / Trendelenburg test for gluteus medius", "Side-lying hip abduction and clamshell strengthening", "Single-leg stance balance training with mirror feedback"],
+  'trunkgait.gaitAsym': ["Identify the shorter-stance (likely weaker/painful) limb first", "Address the underlying impairment driving avoidance", "Metronome or rhythmic cueing to even out cadence"]
+};
+
+const state = { readings: [] };
+
+/* ---------------- Populate selects ---------------- */
+const jointSelect = document.getElementById('jointSelect');
+const moveSelect = document.getElementById('moveSelect');
+const refHint = document.getElementById('refHint');
+const valueLabel = document.getElementById('valueLabel');
+
+Object.keys(JOINTS).forEach(k => {
+  const opt = document.createElement('option');
+  opt.value = k; opt.textContent = JOINTS[k].label;
+  jointSelect.appendChild(opt);
+});
+
+function populateMoves(){
+  moveSelect.innerHTML = '';
+  const moves = JOINTS[jointSelect.value].movements;
+  Object.keys(moves).forEach(k => {
+    const opt = document.createElement('option');
+    opt.value = k; opt.textContent = moves[k].label;
+    moveSelect.appendChild(opt);
+  });
+  updateHint();
+}
+function updateHint(){
+  const m = JOINTS[jointSelect.value].movements[moveSelect.value];
+  if(!m) return;
+  const dir = m.mode === 'rom' ? `Typical normal range: 0–${m.normMax}${m.unit}` : `Flag threshold: above ~${m.normMax}${m.unit}`;
+  refHint.textContent = (m.hint ? m.hint + ' ' : '') + dir;
+  valueLabel.textContent = `Measured value (${m.unit})`;
+}
+jointSelect.addEventListener('change', populateMoves);
+moveSelect.addEventListener('change', updateHint);
+populateMoves();
+
+/* ---------------- Add reading ---------------- */
+document.getElementById('addBtn').addEventListener('click', () => {
+  const jointKey = jointSelect.value, moveKey = moveSelect.value;
+  const def = JOINTS[jointKey].movements[moveKey];
+  const value = parseFloat(document.getElementById('valueInput').value);
+  if(isNaN(value)){ document.getElementById('valueInput').focus(); return; }
+  const side = document.getElementById('sideSelect').value;
+  const pain = parseFloat(document.getElementById('painInput').value) || 0;
+  const note = document.getElementById('noteInput').value.trim();
+
+  state.readings.push({ jointKey, moveKey, label: `${JOINTS[jointKey].label} — ${def.label}`, side, value, unit: def.unit, pain, note, def });
+  document.getElementById('valueInput').value = '';
+  document.getElementById('painInput').value = '';
+  document.getElementById('noteInput').value = '';
+  renderReadings();
+  document.getElementById('findingsPanel').style.display = 'none';
+});
+
+function renderReadings(){
+  const list = document.getElementById('readingsList');
+  document.getElementById('readingCount').textContent = state.readings.length;
+  document.getElementById('analyzeBtn').disabled = state.readings.length === 0;
+  if(!state.readings.length){
+    list.innerHTML = '<div class="empty-state">No readings added yet.</div>';
+    return;
+  }
+  list.innerHTML = state.readings.map((r,i) => `
+    <div class="reading-row">
+      <div class="info"><b>${r.label}</b><span class="sub">${r.side}${r.pain ? ' · pain ' + r.pain + '/10' : ''}${r.note ? ' · ' + escapeHtml(r.note) : ''}</span></div>
+      <div style="display:flex;align-items:center;">
+        <span class="val">${r.value}${r.unit}</span>
+        <button class="rm" data-i="${i}" title="Remove">✕</button>
+      </div>
+    </div>`).join('');
+  list.querySelectorAll('.rm').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.readings.splice(parseInt(btn.dataset.i), 1);
+      renderReadings();
+      document.getElementById('findingsPanel').style.display = 'none';
+    });
+  });
+}
+function escapeHtml(s){ return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* ---------------- Analyze ---------------- */
+document.getElementById('analyzeBtn').addEventListener('click', () => {
+  const findings = state.readings.map(r => {
+    const { def, value } = r;
+    let flagged = false, severityPct = 0, direction = '';
+    if(def.mode === 'rom'){
+      const deficit = def.normMax - value;
+      severityPct = (deficit / def.normMax) * 100;
+      if(severityPct > 15){ flagged = true; direction = 'restricted'; }
+    } else { // excess mode
+      if(value > def.normMax){
+        flagged = true; direction = 'excess';
+        severityPct = ((value - def.normMax) / def.normMax) * 100;
+      }
+    }
+    return { reading: r, flagged, severityPct, direction };
+  });
+  renderFindings(findings);
+  document.getElementById('findingsPanel').style.display = 'block';
+  document.getElementById('findingsPanel').scrollIntoView({ behavior:'smooth', block:'start' });
+});
+
+function severityBand(pct){
+  if(pct <= 15) return { band:'mild', label:'mild', timeline:'2–4 weeks of ROM/stretching-focused work, reassess weekly.' };
+  if(pct <= 35) return { band:'moderate', label:'moderate', timeline:'4–8 weeks combining mobility and strengthening, reassess every 2 weeks.' };
+  return { band:'marked', label:'marked', timeline:'8–12+ weeks; if not trending better by week 4, consider referral to rule out a structural cause.' };
+}
+
+function renderFindings(findings){
+  const flagged = findings.filter(f => f.flagged);
+  const body = document.getElementById('findingsBody');
+  if(!flagged.length){
+    body.innerHTML = `<div class="finding-card ok"><div class="finding-head"><h3>No abnormalities flagged</h3><span class="finding-tag">within range</span></div><p>All ${findings.length} reading(s) in this session fall within the generic reference ranges used by this tool.</p></div>`;
+    return;
+  }
+  body.innerHTML = flagged.map(f => {
+    const r = f.reading;
+    const sev = severityBand(f.severityPct);
+    const tipKey = `${r.jointKey}.${r.moveKey}`;
+    const tips = TIPS[tipKey] || ["Correlate with a full clinical exam", "Compare against the contralateral side", "Reassess after a short trial of targeted intervention"];
+    const title = f.direction === 'restricted'
+      ? `Reduced ${r.label.split('—')[1].trim()} (${r.side})`
+      : `Excess ${r.label.split('—')[1].trim()} (${r.side})`;
+    const desc = f.direction === 'restricted'
+      ? `Measured ${r.value}${r.unit} vs. a typical normal of ${r.def.normMax}${r.unit} — roughly a ${Math.round(f.severityPct)}% deficit.`
+      : `Measured ${r.value}${r.unit}, above the ${r.def.normMax}${r.unit} flag threshold by roughly ${Math.round(f.severityPct)}%.`;
+    return `<div class="finding-card ${sev.band === 'mild' ? 'mild' : ''}">
+      <div class="finding-head"><h3>${title}</h3><span class="finding-tag">${sev.label}</span></div>
+      <p>${desc}${r.pain ? ` Pain reported at ${r.pain}/10.` : ''}${r.note ? ` Note: ${escapeHtml(r.note)}` : ''}</p>
+      <div class="finding-meta">
+        <div>Typical timeline<b>${sev.timeline}</b></div>
+      </div>
+      <p style="margin-top:10px;"><b style="color:#E4A33B;">Tips:</b> ${tips.join(' · ')}</p>
+    </div>`;
+  }).join('');
+}
+
+/* ---------------- Clear session ---------------- */
+document.getElementById('clearBtn').addEventListener('click', () => {
+  state.readings = [];
+  renderReadings();
+  document.getElementById('findingsPanel').style.display = 'none';
+});
+
+/* ---------------- History (persisted via window.storage) ---------------- */
+async function loadHistory(){
+  const list = document.getElementById('historyList');
+  try{
+    const idx = await window.storage.get('gonio:session-index', false);
+    const ids = idx ? JSON.parse(idx.value) : [];
+    if(!ids.length){ list.innerHTML = '<div class="empty-state">Saved sessions will appear here.</div>'; return; }
+    const sessions = [];
+    for(const id of ids){
+      try{
+        const s = await window.storage.get('gonio:session:' + id, false);
+        if(s) sessions.push(JSON.parse(s.value));
+      }catch(e){}
+    }
+    sessions.sort((a,b) => b.ts - a.ts);
+    list.innerHTML = sessions.map(s => {
+      const flagCount = s.readings.filter(r => r._flagged).length;
+      return `<div class="session-row" data-id="${s.id}">
+        <div class="meta"><b>${new Date(s.ts).toLocaleString()}</b>${s.readings.length} reading(s)</div>
+        <span class="flags ${flagCount ? 'has' : 'none'}">${flagCount ? flagCount + ' flagged' : 'clear'}</span>
+        <button class="del" data-id="${s.id}" title="Delete">✕</button>
+      </div>`;
+    }).join('');
+    list.querySelectorAll('.del').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await deleteSession(btn.dataset.id);
+      });
+    });
+    list.querySelectorAll('.session-row').forEach(row => {
+      row.addEventListener('click', async () => {
+        const s = sessions.find(x => x.id === row.dataset.id);
+        if(s){
+          state.readings = s.readings.map(r => ({ ...r, def: JOINTS[r.jointKey].movements[r.moveKey] }));
+          renderReadings();
+          document.getElementById('findingsPanel').style.display = 'none';
+          window.scrollTo({ top:0, behavior:'smooth' });
+        }
+      });
+    });
+  }catch(e){
+    list.innerHTML = '<div class="empty-state">Saved sessions will appear here.</div>';
+  }
+}
+
+async function deleteSession(id){
+  try{
+    const idx = await window.storage.get('gonio:session-index', false);
+    let ids = idx ? JSON.parse(idx.value) : [];
+    ids = ids.filter(x => x !== id);
+    await window.storage.set('gonio:session-index', JSON.stringify(ids), false);
+    await window.storage.delete('gonio:session:' + id, false);
+  }catch(e){}
+  loadHistory();
+}
+
+document.getElementById('saveBtn').addEventListener('click', async () => {
+  const id = 's' + Date.now();
+  const readingsOut = state.readings.map(r => {
+    const def = r.def;
+    let flagged = false;
+    if(def.mode === 'rom'){ flagged = ((def.normMax - r.value)/def.normMax*100) > 15; }
+    else { flagged = r.value > def.normMax; }
+    const { def: _drop, ...rest } = r;
+    return { ...rest, _flagged: flagged };
+  });
+  const session = { id, ts: Date.now(), readings: readingsOut };
+  try{
+    await window.storage.set('gonio:session:' + id, JSON.stringify(session), false);
+    const idx = await window.storage.get('gonio:session-index', false).catch(() => null);
+    const ids = idx ? JSON.parse(idx.value) : [];
+    ids.push(id);
+    await window.storage.set('gonio:session-index', JSON.stringify(ids), false);
+    loadHistory();
+    const btn = document.getElementById('saveBtn');
+    const orig = btn.textContent;
+    btn.textContent = 'Saved ✓';
+    setTimeout(() => btn.textContent = orig, 1500);
+  }catch(e){
+    alert('Could not save session — storage may be unavailable.');
+  }
+});
+
+renderReadings();
+loadHistory();
+
+/* ---------------- Photo/video angle measurement ---------------- */
+const mediaDropzone = document.getElementById('mediaDropzone');
+const mediaFile = document.getElementById('mediaFile');
+const mediaWorkspace = document.getElementById('mediaWorkspace');
+const mediaVideo = document.getElementById('mediaVideo');
+const frameCanvas = document.getElementById('frameCanvas');
+const pointsCanvas = document.getElementById('pointsCanvas');
+const videoControls = document.getElementById('videoControls');
+const captureFrameBtn = document.getElementById('captureFrameBtn');
+const measuredReadout = document.getElementById('measuredReadout');
+const measuredVal = document.getElementById('measuredVal');
+const useAngleBtn = document.getElementById('useAngleBtn');
+const undoPointBtn = document.getElementById('undoPointBtn');
+const resetPointsBtn = document.getElementById('resetPointsBtn');
+const newMediaBtn = document.getElementById('newMediaBtn');
+const fCtx = frameCanvas.getContext('2d');
+const pCtx = pointsCanvas.getContext('2d');
+
+let points = [];
+let currentAngle = null;
+
+mediaDropzone.addEventListener('click', () => mediaFile.click());
+mediaFile.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const isVideo = file.type.startsWith('video/');
+  const url = URL.createObjectURL(file);
+  mediaDropzone.style.display = 'none';
+  mediaWorkspace.style.display = 'block';
+  points = []; currentAngle = null;
+  updatePointUI();
+
+  if(isVideo){
+    mediaVideo.src = url;
+    mediaVideo.style.display = 'block';
+    frameCanvas.style.display = 'none';
+    videoControls.style.display = 'flex';
+    document.getElementById('mediaInstructions').innerHTML =
+      'Scrub to the moment you want, then <b>Capture this frame</b> — then click 3 points on it: upper segment end → joint centre → lower segment end.';
+    mediaVideo.onloadedmetadata = () => {
+      pointsCanvas.width = mediaVideo.videoWidth || 640;
+      pointsCanvas.height = mediaVideo.videoHeight || 480;
+    };
+  } else {
+    mediaVideo.style.display = 'none';
+    videoControls.style.display = 'none';
+    frameCanvas.style.display = 'block';
+    const img = new Image();
+    img.onload = () => {
+      frameCanvas.width = img.naturalWidth;
+      frameCanvas.height = img.naturalHeight;
+      pointsCanvas.width = img.naturalWidth;
+      pointsCanvas.height = img.naturalHeight;
+      fCtx.drawImage(img, 0, 0);
+    };
+    img.src = url;
+    document.getElementById('mediaInstructions').innerHTML =
+      'Click <b>3 points</b> in order: upper segment end → joint centre → lower segment end (e.g. hip → knee → ankle).';
+  }
+  mediaFile.value = '';
+});
+
+captureFrameBtn.addEventListener('click', () => {
+  frameCanvas.width = mediaVideo.videoWidth;
+  frameCanvas.height = mediaVideo.videoHeight;
+  fCtx.drawImage(mediaVideo, 0, 0, frameCanvas.width, frameCanvas.height);
+  mediaVideo.style.display = 'none';
+  frameCanvas.style.display = 'block';
+  videoControls.style.display = 'none';
+  points = []; currentAngle = null;
+  updatePointUI();
+  document.getElementById('mediaInstructions').innerHTML =
+    'Click <b>3 points</b> in order: upper segment end → joint centre → lower segment end.';
+});
+
+pointsCanvas.addEventListener('click', (e) => {
+  if(points.length >= 3) return;
+  const rect = pointsCanvas.getBoundingClientRect();
+  const scaleX = pointsCanvas.width / rect.width;
+  const scaleY = pointsCanvas.height / rect.height;
+  const x = (e.clientX - rect.left) * scaleX;
+  const y = (e.clientY - rect.top) * scaleY;
+  points.push({ x, y });
+  drawPoints();
+  updatePointUI();
+  if(points.length === 3) computeAngle();
+});
+
+function drawPoints(){
+  pCtx.clearRect(0, 0, pointsCanvas.width, pointsCanvas.height);
+  pCtx.strokeStyle = '#5FB8B0';
+  pCtx.lineWidth = Math.max(2, pointsCanvas.width * 0.004);
+  if(points.length >= 2){
+    pCtx.beginPath();
+    pCtx.moveTo(points[0].x, points[0].y);
+    pCtx.lineTo(points[1].x, points[1].y);
+    if(points.length === 3) pCtx.lineTo(points[2].x, points[2].y);
+    pCtx.stroke();
+  }
+  const r = Math.max(4, pointsCanvas.width * 0.008);
+  points.forEach((p, i) => {
+    pCtx.beginPath();
+    pCtx.arc(p.x, p.y, r, 0, 2*Math.PI);
+    pCtx.fillStyle = i === 1 ? '#E4A33B' : '#D4634F';
+    pCtx.fill();
+  });
+}
+
+function angleAt(a, b, c){
+  const v1 = { x: a.x - b.x, y: a.y - b.y };
+  const v2 = { x: c.x - b.x, y: c.y - b.y };
+  const dot = v1.x*v2.x + v1.y*v2.y;
+  const m1 = Math.hypot(v1.x, v1.y), m2 = Math.hypot(v2.x, v2.y);
+  if(m1 === 0 || m2 === 0) return null;
+  let cos = dot/(m1*m2);
+  cos = Math.max(-1, Math.min(1, cos));
+  return Math.acos(cos) * 180/Math.PI;
+}
+
+function computeAngle(){
+  currentAngle = angleAt(points[0], points[1], points[2]);
+  if(currentAngle != null){
+    measuredVal.textContent = Math.round(currentAngle * 10)/10 + '°';
+    measuredReadout.style.display = 'flex';
+  }
+  updatePointUI();
+}
+
+function updatePointUI(){
+  undoPointBtn.disabled = points.length === 0;
+  useAngleBtn.disabled = currentAngle === null;
+  if(points.length < 3) measuredReadout.style.display = 'none';
+}
+
+undoPointBtn.addEventListener('click', () => {
+  points.pop();
+  currentAngle = null;
+  drawPoints();
+  updatePointUI();
+});
+resetPointsBtn.addEventListener('click', () => {
+  points = []; currentAngle = null;
+  drawPoints();
+  updatePointUI();
+});
+newMediaBtn.addEventListener('click', () => {
+  points = []; currentAngle = null;
+  mediaWorkspace.style.display = 'none';
+  mediaDropzone.style.display = 'block';
+  if(mediaVideo.src){ URL.revokeObjectURL(mediaVideo.src); mediaVideo.src = ''; }
+});
+useAngleBtn.addEventListener('click', () => {
+  if(currentAngle === null) return;
+  document.getElementById('valueInput').value = Math.round(currentAngle * 10)/10;
+  document.getElementById('valueInput').scrollIntoView({ behavior:'smooth', block:'center' });
+  document.getElementById('valueInput').focus();
+});
+</script>
+</body>
+</html>
